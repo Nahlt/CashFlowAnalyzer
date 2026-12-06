@@ -246,9 +246,9 @@ def test_pagina_attualizzata_e_periodo(pagina):
     at = apri("2026-01-01,2026-06-30")
     assert at.radio[0].value == "Analisi attualizzata a oggi"                 # all'apertura sempre attualizzata
     m = _metriche(at)
-    assert m["Rendimento posizioni aperte"][0] == "+10,0%"
-    assert m["Rendimento complessivo"][0] == "+13,7%" and m["Rendimento complessivo"][1] == "+260 €"   # 260/1900
-    assert "Realizzato" in m and "Realizzato nel periodo" not in m
+    assert m["Posizioni aperte"][0] == "+10,0%"                                # riquadro Rendimento (0.23.0)
+    assert m["Complessivo"][0] == "+13,7%" and m["Complessivo"][1] == "+260 €"   # 260/1900
+    assert "Realizzato" in m and any(x.value == "**Proventi**" for x in at.markdown)
     tab = at.dataframe[0].value
     assert list(tab["Stato"]) == ["venduta in parte", "chiusa il 15/09/2026", "chiusa il 15/03/2026",
                                   "chiusa il 05/05/2025"]
@@ -260,7 +260,8 @@ def test_pagina_attualizzata_e_periodo(pagina):
     assert list(tab["Titolo"]) == ["ETF A", "ETF D", "ETF C"]
     assert list(tab["Stato"]) == ["venduta in parte", "aperta", "chiusa il 15/03/2026"]
     m = _metriche(at)
-    assert m["Realizzato nel periodo"][0].startswith("100,00")
+    assert m["Realizzato"][0].startswith("100,00")                            # nel riquadro "Proventi nel periodo"
+    assert any(x.value == "**Proventi nel periodo**" for x in at.markdown)
     assert at.toggle[0].label.startswith("Includi le 1 posizioni chiuse prima del 01/01/2026")
     at.toggle[0].set_value(True).run()
     assert list(at.dataframe[0].value["Titolo"]) == ["ETF A", "ETF D", "ETF C", "ETF B"]
@@ -284,7 +285,8 @@ def test_colore_delle_plus_e_delle_minus():
 
 
 def test_pagina_colora_guadagni_e_perdite(pagina):
-    """0.20.1: verdi o rosse plus/minus latente, rendimento, realizzato e rendimento complessivo; nessun'altra colonna."""
+    """0.20.1: verdi o rosse plus/minus latente, rendimento, realizzato e rendimento complessivo; nessun'altra colonna
+    di valori (dalla 0.23.0 e' colorato anche il pallino della colonna Colore, provato in test_novita_0230)."""
     import re
     from spese.ui.comune import NEGATIVO, POSITIVO
     conn, apri = pagina
@@ -294,7 +296,8 @@ def test_pagina_colora_guadagni_e_perdite(pagina):
     colori = {}
     for celle, colore in re.findall(r"([^{}]+)\{\s*color:\s*(#[0-9a-f]{6})\s*\}", at.dataframe[0].proto.arrow_data.styler.styles):
         for riga, col in re.findall(r"_row(\d+)_col(\d+)", celle):
-            colori[(titoli[int(riga)], colonne[int(col)])] = colore
+            if colonne[int(col)] != "Colore":
+                colori[(titoli[int(riga)], colonne[int(col)])] = colore
     assert {c for _, c in colori} == {"Plus/minus latente", "Rendimento", "Realizzato", "Rend. complessivo"}
     assert {c: v for (t, c), v in colori.items() if t == "ETF A"} == dict.fromkeys(
         ("Plus/minus latente", "Rendimento", "Realizzato", "Rend. complessivo"), POSITIVO)

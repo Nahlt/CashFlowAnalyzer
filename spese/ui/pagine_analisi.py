@@ -489,44 +489,57 @@ def portafoglio():
     mostrate = [p for p in r["posizioni"] if p["isin"] not in nascoste]
     aperte = [p for p in mostrate if p["aperta"]]
     t = pf.totali(mostrate)
+    con_valore = con_prezzi and t["valore"] is not None
+    # ordine e colori dei titoli fissati sul valore di mercato (o sul costo senza prezzi): non cambiano con il peso
+    # scelto per la composizione, cosi' un titolo ha lo stesso colore in tabella, nella barra e nell'andamento
+    mostrate = pf.ordina_per_peso(mostrate, pf.PESO_VALORE if con_valore else pf.PESO_COSTO)
+    colore_titolo = colori_titoli(mostrate)
+    chiave_pos = chiave_tabella("pf_posizioni", [p["isin"] for p in mostrate])
     tot = {k: sum(x.get(k, 0) for x in r["anni"].values())
            for k in ("plus", "minus", "dividendi", "imposte", "commissioni", "versato", "disinvestito")}
 
-    k = st.columns(4)
-    k[0].metric("Capitale investito", euro(t["capitale"]),
+    # griglia a tre colonne uguali nelle due righe, cosi' i riquadri sono allineati. Prima riga: quante posizioni,
+    # quanto e' investito, quanto vale. Seconda: tre riquadri con un titolo e due valori (rendimento, proventi, costi)
+    chiuse = len(mostrate) - len(aperte)
+    k = st.columns(3)
+    k[0].metric("Posizioni", "%d apert%s" % (len(aperte), "a" if len(aperte) == 1 else "e"),
+                help="%d chius%s mostrat%s" % (chiuse, "a" if chiuse == 1 else "e", "a" if chiuse == 1 else "e"))
+    k[1].metric("Capitale investito", euro(t["capitale"]),
                 help="Costo delle %d posizioni aperte %s (prezzi pagati piu' commissioni)"
                      % (len(aperte), "oggi" if attualizzata else "alla fine del periodo"))
-    if con_prezzi and t["valore"] is not None:
-        k[1].metric("Valore di mercato", euro(t["valore"]),
+    if con_valore:
+        k[2].metric("Valore di mercato", euro(t["valore"]),
                     help="Quote delle posizioni aperte x ultimo prezzo disponibile %s."
                          % ("" if attualizzata else "alla fine del periodo")
                          + (" I titoli senza prezzo contano al costo." if t["senza_prezzo"] else ""))
-        k[2].metric("Rendimento posizioni aperte", _pct(t["rendimento_aperte"]) if t["rendimento_aperte"] is not None
-                    else "–", delta=euro_tondo(t["latente"]) if t["latente"] is not None else None,
-                    help="Plus/minus latente delle posizioni aperte (valore meno costo) sul loro costo, prima delle "
-                         "imposte.")
-        k[3].metric("Rendimento complessivo", _pct(t["rendimento_complessivo"])
-                    if t["rendimento_complessivo"] is not None else "–",
-                    delta=euro_tondo(t["complessivo"]) if t["complessivo"] is not None else None,
-                    help="Plus/minus latenti delle posizioni aperte + plus/minus realizzate con le vendite + dividendi "
-                         "lordi, sul costo di tutte le quote comprate (tenute e vendute). Prima delle imposte. Vale "
-                         "per le posizioni mostrate, aperte e chiuse, dal primo acquisto "
-                         + ("a oggi." if attualizzata else "alla fine del periodo.")
-                         + (" Esclusi %d titoli senza prezzo o con il costo incompleto." % t["esclusi_complessivo"]
-                            if t["esclusi_complessivo"] else ""))
-    else:
-        k[1].metric("Posizioni aperte", len(aperte))
     nel = "" if attualizzata else " nel periodo"
-    k = st.columns(4)
-    k[0].metric("Realizzato" + nel, euro(tot["plus"] + tot["minus"]),
-                help="Plusvalenze meno minusvalenze delle vendite%s, prima delle imposte" % nel)
-    k[1].metric("Dividendi" + nel, euro(tot["dividendi"]), help="Lordi; le ritenute sono tra le imposte")
-    k[2].metric("Imposte e commissioni", euro(tot["imposte"] + tot["commissioni"]),
-                help="Imposte trattenute dalla banca su vendite e dividendi, piu' commissioni"
-                     + (", su tutta la storia" if attualizzata else ", nel periodo"))
-    chiuse = len(mostrate) - len(aperte)
-    k[3].metric("Posizioni", "%d apert%s" % (len(aperte), "a" if len(aperte) == 1 else "e"),
-                help="%d chius%s mostrat%s" % (chiuse, "a" if chiuse == 1 else "e", "a" if chiuse == 1 else "e"))
+    riquadri = iter(st.columns(3))
+    if con_valore:
+        a_, b_ = _riquadro_kpi(next(riquadri), "pf_rendimento", "Rendimento")
+        a_.metric("Posizioni aperte", _pct(t["rendimento_aperte"]) if t["rendimento_aperte"] is not None
+                  else "–", delta=euro_tondo(t["latente"]) if t["latente"] is not None else None,
+                  help="Plus/minus latente delle posizioni aperte (valore meno costo) sul loro costo, prima delle "
+                       "imposte.")
+        b_.metric("Complessivo", _pct(t["rendimento_complessivo"])
+                  if t["rendimento_complessivo"] is not None else "–",
+                  delta=euro_tondo(t["complessivo"]) if t["complessivo"] is not None else None,
+                  help="Plus/minus latenti delle posizioni aperte + plus/minus realizzate con le vendite + "
+                       "dividendi lordi, sul costo di tutte le quote comprate (tenute e vendute). Prima delle "
+                       "imposte. Vale per le posizioni mostrate, aperte e chiuse, dal primo acquisto "
+                       + ("a oggi." if attualizzata else "alla fine del periodo.")
+                       + (" Esclusi %d titoli senza prezzo o con il costo incompleto." % t["esclusi_complessivo"]
+                          if t["esclusi_complessivo"] else ""))
+    a_, b_ = _riquadro_kpi(next(riquadri), "pf_proventi", "Proventi" + nel)
+    a_.metric("Realizzato", euro(tot["plus"] + tot["minus"]),
+              help="Plusvalenze meno minusvalenze delle vendite%s, prima delle imposte" % nel)
+    b_.metric("Dividendi", euro(tot["dividendi"]), help="Lordi; le ritenute sono tra le imposte")
+    a_, b_ = _riquadro_kpi(next(riquadri), "pf_costi", "Costi" + nel)
+    a_.metric("Imposte", euro(tot["imposte"]),
+              help="Trattenute dalla banca sulle plusvalenze delle vendite e ritenute sui dividendi"
+                   + (", su tutta la storia" if attualizzata else ", nel periodo"))
+    b_.metric("Commissioni", euro(tot["commissioni"]),
+              help="Commissioni di acquisti e vendite" + (", su tutta la storia" if attualizzata else ", nel periodo"))
+    _composizione(mostrate, colore_titolo, chiave_pos, con_valore)
 
     avvisi = [(p, x) for p in r["posizioni"] for x in p["avvisi"]]
     if avvisi:
@@ -546,7 +559,8 @@ def portafoglio():
         if not mostrate:
             st.caption("Nessuna posizione nel periodo.")
         else:
-            _posizioni(r, mostrate, prezzi, con_prezzi, da, giorno, attualizzata, {p["isin"] for p in chiuse_prima})
+            _posizioni(r, mostrate, prezzi, con_prezzi, da, giorno, attualizzata, {p["isin"] for p in chiuse_prima},
+                       colore_titolo, pf.pesi(mostrate, pf.PESO_VALORE if con_valore else pf.PESO_COSTO), chiave_pos)
     with t2:
         v = r["vendite"]
         if not v:
@@ -594,6 +608,72 @@ def portafoglio():
                            "(della parte di costo venduta). Non e' il valore di mercato.")
     if con_prezzi:
         _simboli(c, r)
+
+
+def colori_titoli(posizioni):
+    """Colore di ogni posizione aperta, nell'ordine ricevuto (dalla piu' pesante): i primi colori della palette ai
+    titoli con un pezzo proprio nella composizione, grigio a quelli raccolti in "Altri". Le chiuse non hanno colore.
+    Il rosso, che nell'app segnala le voci da sistemare, non si usa."""
+    from .. import portafoglio as pf
+    aperte = [p for p in posizioni if p["aperta"]]
+    return {p["isin"]: grafici.CATEGORIALI[i] if i < pf.MAX_VOCI_COMPOSIZIONE else GRIGIO
+            for i, p in enumerate(aperte)}
+
+
+def pallino(colore):
+    """Pallino colorato come immagine SVG in linea (data URL), per la colonna Colore della tabella delle posizioni;
+    senza colore un'immagine vuota."""
+    import base64
+    if colore is None:              # posizione chiusa: immagine vuota (una cella vuota mostrerebbe "None")
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'
+    else:
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="5" fill="%s"/>'
+               '</svg>' % colore)
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def righe_scelte(chiave):
+    """Righe selezionate di una tabella, lette dallo stato della sessione (anche prima di disegnarla)."""
+    try:
+        return list(st.session_state[chiave]["selection"]["rows"])
+    except (KeyError, TypeError):
+        return []
+
+
+def _riquadro_kpi(colonna, nome, titolo):
+    """Riquadro degli indicatori con un titolo e due valori affiancati: restituisce le due colonne interne. Le schede
+    della stessa riga si allungano alla stessa altezza."""
+    with colonna.container(key="scheda_" + nome, height="stretch"):
+        st.markdown("**%s**" % titolo)
+        return st.columns(2)
+
+
+def _composizione(righe, colore_titolo, chiave, con_valore):
+    """Composizione del portafoglio sotto gli indicatori: due barre una sotto l'altra, peso sul valore di mercato e
+    sul valore di acquisto, con gli stessi pezzi e colori per il confronto (senza prezzi solo la seconda). Si
+    seleziona insieme alla tabella delle posizioni: le righe scelte in tabella tengono pieno il loro pezzo, un clic
+    su un pezzo (in una delle due barre) seleziona i suoi titoli in tabella; un secondo clic toglie la selezione."""
+    from .. import portafoglio as pf
+    aperte = [p for p in righe if p["aperta"]]
+    if len(aperte) < 2:
+        return
+    basi = ([(pf.PESO_VALORE, "Valore di mercato")] if con_valore else []) + [(pf.PESO_COSTO, "Valore di acquisto")]
+    barre = [pf.composizione(righe, base) for base, _ in basi]
+    for pezzi in barre:
+        for x in pezzi:
+            x["colore"] = GRIGIO if x["altri"] else colore_titolo[x["isin"][0]]
+    st.markdown("**Composizione** · peso delle %d posizioni aperte%s" % (
+        len(aperte), " sul valore di mercato e sul valore di acquisto" if con_valore else " sul valore di acquisto"))
+    scelte = righe_scelte(chiave)
+    isin_scelti = {righe[i]["isin"] for i in scelte if i < len(righe)}
+    accesi = {i for i, x in enumerate(barre[0]) if isin_scelti & set(x["isin"])}
+    opz = grafici.barra_composizione(barre, [e for _, e in basi], accesi)
+    indice = grafici.mostra(opz, "pf_composizione", 30 * len(barre) + 6, clic="serie")
+    if indice is not None and indice < len(barre[0]):
+        da_scegliere = [i for i, p in enumerate(righe) if p["isin"] in barre[0][indice]["isin"]]
+        nuove = [] if sorted(scelte) == da_scegliere else da_scegliere
+        st.session_state[chiave] = {"selection": {"rows": nuove, "columns": [], "cells": []}}
+        st.rerun()
 
 
 def _avviso_non_aggiornati(c, r):
@@ -649,8 +729,9 @@ def _aggiorna_prezzi(c, r, forza=False):
         st.warning(errori[mercato.RETE], icon=":material/cloud_off:")
 
 
-def _posizioni(r, righe, prezzi, con_prezzi, da, giorno, attualizzata, chiuse_prima):
-    """Tabella delle posizioni (aperte e chiuse) e grafico dell'andamento delle righe selezionate."""
+def _posizioni(r, righe, prezzi, con_prezzi, da, giorno, attualizzata, chiuse_prima, colore_titolo, peso, chiave):
+    """Tabella delle posizioni (aperte e chiuse) e grafico dell'andamento delle righe selezionate. Il Titolo resta
+    fisso a sinistra mentre si scorrono le altre colonne; peso: {isin: frazione} delle aperte."""
     from .. import portafoglio as pf
     cent = lambda v: v / 100 if v is not None else None
     vecchio = {p["isin"]: attualizzata and pf.prezzo_vecchio(p, giorno) for p in righe}
@@ -666,12 +747,21 @@ def _posizioni(r, righe, prezzi, con_prezzi, da, giorno, attualizzata, chiuse_pr
         if vecchio[p["isin"]]:
             n.append("prezzo vecchio")
         return "; ".join(n)
-    dati = {"Titolo": [p["titolo"] for p in righe], "ISIN": [p["isin"] for p in righe],
+    dati = {"Colore": [pallino(colore_titolo.get(p["isin"])) for p in righe],
+            "Titolo": [p["titolo"] for p in righe],
+            "Peso": [peso[p["isin"]] * 100 if p["isin"] in peso else None for p in righe],
+            "ISIN": [p["isin"] for p in righe],
             "Stato": [pf.stato(p) for p in righe],
             "Quote": [float(p["quote"]) if p["aperta"] else None for p in righe],
             "Costo medio": [float(p["costo_medio"]) if p["costo_medio"] is not None else None for p in righe],
             "Capitale investito": [p["costo"] / 100 if p["aperta"] else None for p in righe]}
-    conf = {"Quote": st.column_config.NumberColumn(format="%.6f"),
+    # colore e titolo fissi a sinistra. Il pallino e' un'immagine: Streamlit disegna attenuate le colonne fisse di
+    # testo e di numeri, non le immagini, e il colore resta quello della barra
+    conf = {"Colore": st.column_config.ImageColumn(" ", width=34, pinned=True),
+            "Titolo": st.column_config.TextColumn(pinned=True),
+            "Peso": st.column_config.NumberColumn(format="%.1f%%", help="Peso della posizione aperta sul totale, "
+                                                  "sul valore di mercato (sul valore di acquisto senza i prezzi)"),
+            "Quote": st.column_config.NumberColumn(format="%.6f"),
             "Costo medio": st.column_config.NumberColumn(format="euro"),
             "Capitale investito": st.column_config.NumberColumn(format="euro"),
             "Realizzato": st.column_config.NumberColumn(format="euro", help="Plus/minus delle vendite del titolo, "
@@ -700,9 +790,13 @@ def _posizioni(r, righe, prezzi, con_prezzi, da, giorno, attualizzata, chiuse_pr
     # guadagni verdi, perdite rosse: plus/minus latente, realizzato (anche delle chiuse) e i due rendimenti
     tabella = tabella.style.map(colore_segno, subset=[c_ for c_ in ("Plus/minus latente", "Rendimento", "Realizzato",
                                                                     "Rend. complessivo") if c_ in tabella])
-    ev = st.dataframe(tabella, hide_index=True, width="stretch", height=min(520, 38 + 35 * len(righe)),
-                      column_config=conf, on_select="rerun", selection_mode="multi-row",
-                      key=chiave_tabella("pf_posizioni", [p["isin"] for p in righe]))
+    # barre di scorrimento sempre visibili e spesse (Streamlit le mostra sottili e solo al passaggio del mouse):
+    # si capisce che a destra ci sono altre colonne
+    st.html("<style>.st-key-scheda_pf_posizioni .dvn-scroller, .st-key-scheda_pf_posizioni .dvn-scroller:hover {"
+            "scrollbar-width: auto !important; scrollbar-color: #9aa3af #eef1f5 !important; }</style>")
+    with st.container(key="scheda_pf_posizioni"):
+        ev = st.dataframe(tabella, hide_index=True, width="stretch", height=min(534, 52 + 35 * len(righe)),
+                          column_config=conf, on_select="rerun", selection_mode="multi-row", key=chiave)
     if any(vecchio.values()):
         st.caption("Prezzo vecchio: l'ultima chiusura salvata ha piu' di 5 giorni. Controlla il simbolo in «Simboli di "
                    "borsa e prezzi» o aggiorna i prezzi.")
@@ -711,10 +805,10 @@ def _posizioni(r, righe, prezzi, con_prezzi, da, giorno, attualizzata, chiuse_pr
         st.caption("Nel grafico entrano al massimo %d posizioni insieme: mostro le prime." % len(grafici.CATEGORIALI))
         scelte = scelte[:len(grafici.CATEGORIALI)]
     scelte = sorted(scelte)
-    # colore fisso per titolo: segue l'ordine della tabella, non la selezione
-    colori, liberi = {}, [x for i, x in enumerate(grafici.CATEGORIALI) if i not in scelte]
-    for i in scelte:
-        colori[i] = grafici.CATEGORIALI[i] if i < len(grafici.CATEGORIALI) else liberi.pop(0)
+    # il colore del titolo, lo stesso della tabella e della composizione; a chiuse e "Altri" un colore libero
+    propri = {i: colore_titolo[righe[i]["isin"]] for i in scelte if colore_titolo.get(righe[i]["isin"], GRIGIO) != GRIGIO}
+    liberi = [x for x in grafici.CATEGORIALI if x not in propri.values()]
+    colori = {i: propri[i] if i in propri else liberi.pop(0) for i in scelte}
 
     st.markdown("**Andamento nel tempo** · %s" % (
         righe[scelte[0]]["titolo"] if len(scelte) == 1 else "%d posizioni" % len(scelte)))

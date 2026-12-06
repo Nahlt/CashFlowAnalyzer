@@ -34,6 +34,8 @@ _CLIC = {
          "var v = chart.convertFromPixel({gridIndex: 0}, p); return {indice: Math.round(v[0]), t: Date.now()}; }",
     "y": "function(params){ var p = [params.offsetX, params.offsetY]; if (!chart.containPixel('grid', p)) return; "
          "var v = chart.convertFromPixel({gridIndex: 0}, p); return {indice: Math.round(v[1]), t: Date.now()}; }",
+    # clic su un pezzo di una barra impilata: restituisce l'indice della serie
+    "serie": "function(params){ return {indice: params.seriesIndex, t: Date.now()}; }",
 }
 
 ANIMAZIONE = {"animationDuration": 700, "animationDurationUpdate": 500, "animationEasing": "cubicOut",
@@ -51,8 +53,9 @@ def mese_lungo(m):
 
 
 def mostra(opzioni, chiave, altezza=340, clic=None):
-    """Disegna il grafico. Con clic='x' o 'y' restituisce l'indice cliccato (una volta sola per clic), o None."""
-    eventi = {"zr:click": _CLIC[clic]} if clic else None
+    """Disegna il grafico. Con clic='x' o 'y' restituisce l'indice cliccato (una volta sola per clic), con
+    clic='serie' l'indice della serie cliccata, altrimenti None."""
+    eventi = ({"click": _CLIC[clic]} if clic == "serie" else {"zr:click": _CLIC[clic]}) if clic else None
     r = st_echarts(opzioni, height="%dpx" % altezza, key=chiave, events=eventi, replace_merge="series")
     if not clic or not r:
         return None
@@ -419,4 +422,53 @@ def cumulato_budget(giorni, reale, stimato, tipico, importo_cent, segni=()):
                             "itemStyle": {"color": AMBRA}})
     o["series"].append({"type": "line", "name": "Budget", "data": [e(importo_cent)] * giorni, "symbol": "none",
                         "lineStyle": {"width": 1.5, "color": ROSSO}, "itemStyle": {"color": ROSSO}})
+    return o
+
+
+SBIADITO = 0.3               # quanto colore resta ai pezzi non selezionati nella barra della composizione
+
+
+def sbiadito(colore, quota=SBIADITO):
+    """Il colore schiarito verso il bianco (quota 0,3 = 30% del colore): come un'opacita' del 30% sul fondo bianco,
+    ma con un colore pieno anche per l'etichetta dentro il pezzo."""
+    r, g, b = (int(colore[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(round(255 - (255 - x) * quota) for x in (r, g, b))
+
+
+def barra_composizione(barre, etichette, selezionati=()):
+    """Barre orizzontali impilate al 100%, una per riga (es. valore di mercato e valore di acquisto), con gli stessi
+    pezzi nello stesso ordine (`portafoglio.composizione`, con `colore`). Senza legenda: i colori sono accanto ai
+    titoli nella tabella; nel riquadro al passaggio del mouse nome, peso e importo su tutte le barre. La percentuale
+    si scrive dentro il pezzo solo se c'e' spazio. selezionati: indici dei pezzi da tenere pieni (gli altri
+    sbiaditi); vuoto = tutti pieni. Il clic restituisce l'indice del pezzo (mostra(clic="serie")).
+    Ogni pezzo ha un id fisso: a una nuova selezione ECharts aggiorna i pezzi esistenti invece di ridisegnarli
+    crescendo da sinistra come all'apertura (senza id, con replace_merge="series", ogni pezzo sarebbe nuovo). Il
+    cambio di colore e' immediato: ECharts anima la forma delle barre, non il loro colore."""
+    o = {**ANIMAZIONE, "backgroundColor": "transparent", "textStyle": {"fontFamily": "Inter, system-ui, sans-serif"},
+         "grid": {"left": 6, "right": 0, "top": 2, "bottom": 2, "containLabel": True},
+         "xAxis": {"type": "value", "show": False, "min": 0, "max": 100},
+         "yAxis": {"type": "category", "data": list(etichette), "inverse": True, "axisTick": {"show": False},
+                   "axisLine": {"show": False}, "axisLabel": {"color": "#5b6575", "fontSize": 12, "margin": 10}},
+         "tooltip": {"trigger": "item", "confine": True, "formatter": JsCode(
+             "function(p){ var f = function(v, d){ return v.toLocaleString('it-IT', {minimumFractionDigits: d, "
+             "maximumFractionDigits: d, useGrouping: 'always'}); }; var s = p.marker + '<b>' + p.data.nome + '</b>'; "
+             "p.data.dettaglio.forEach(function(r){ s += '<br/>' + r[0] + ': ' + f(r[1], 1) + '% · ' + f(r[2], 0) "
+             "+ ' €'; }); return s; }")}}
+    pezzi0 = barre[0] if barre else []
+    serie = []
+    for i, p in enumerate(pezzi0):
+        acceso = not selezionati or i in selezionati
+        dettaglio = [[e, round(b[i]["peso"] * 100, 1), round(b[i]["importo"] / 100)] for e, b in zip(etichette, barre)]
+        dati = [{"value": round(b[i]["peso"] * 100, 2), "nome": p["nome"], "dettaglio": dettaglio} for b in barre]
+        serie.append({"type": "bar", "id": "pezzo_" + ("altri" if p["altri"] else p["isin"][0]), "stack": "totale",
+                      "barWidth": 22, "cursor": "pointer", "emphasis": {"disabled": True}, "data": dati,
+                      "itemStyle": {"color": p["colore"] if acceso else sbiadito(p["colore"]),
+                                    "borderColor": "#ffffff", "borderWidth": 1},
+                      "label": {"show": True, "position": "inside", "fontSize": 11,
+                                "color": "#ffffff" if acceso else sbiadito(p["colore"], 0.75), "formatter": JsCode(
+                                    "function(p){ return p.value >= 8 ? Math.round(p.value) + '%' : ''; }")}})
+    if serie:                   # estremita' arrotondate come le altre barre dell'app
+        serie[0]["itemStyle"]["borderRadius"] = [4, 0, 0, 4]
+        serie[-1]["itemStyle"]["borderRadius"] = [0, 4, 4, 0] if len(serie) > 1 else 4
+    o["series"] = serie
     return o
