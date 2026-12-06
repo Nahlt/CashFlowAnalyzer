@@ -5,6 +5,43 @@ Questo file non fa parte del pacchetto: viene consegnato a parte a ogni nuova ve
 
 ---
 
+## 0.23.0 – 6 dicembre 2026 · composizione del portafoglio
+
+**Novita'**
+- **Indicatori del Portafoglio riordinati** su una griglia a tre colonne, con i riquadri allineati nelle due righe:
+  - prima riga: **Posizioni**, **Capitale investito**, **Valore di mercato**;
+  - seconda riga: tre riquadri con un titolo e due valori, **Rendimento** (posizioni aperte e complessivo),
+    **Proventi** (realizzato e dividendi) e **Costi** (imposte e commissioni, ora separate; prima erano sommate in
+    un solo indicatore). Nell'analisi per periodo i titoli diventano "Proventi nel periodo" e "Costi nel periodo".
+    Senza prezzi di mercato non ci sono Valore di mercato e Rendimento.
+- **Composizione del portafoglio**: sotto gli indicatori, due barre orizzontali una sotto l'altra mostrano quanto
+  pesa ogni posizione aperta sul **valore di mercato** e sul **valore di acquisto** (capitale investito), con gli
+  stessi pezzi e colori: si vede subito quali titoli sono cresciuti o calati di peso. I sette titoli piu' pesanti
+  hanno un pezzo e un colore propri; gli altri sono raccolti in un pezzo grigio "Altri N titoli". La percentuale si
+  legge dentro i pezzi abbastanza larghi; passando il mouse su un pezzo si leggono nome, peso e importo in tutte e
+  due le barre. I titoli senza prezzo contano al costo nella barra del valore di mercato. Senza prezzi di mercato
+  c'e' solo la barra del valore di acquisto; con una sola posizione aperta la composizione non c'e'.
+  - **Selezione nei due sensi**: selezionando righe nella tabella delle posizioni i loro pezzi restano pieni e gli
+    altri si attenuano; un clic su un pezzo seleziona il titolo nella tabella e nel grafico dell'andamento (un
+    secondo clic toglie la selezione); un clic su "Altri" seleziona tutti i suoi titoli. Alla selezione i pezzi
+    cambiano colore senza ridisegnarsi: l'animazione da sinistra a destra resta solo all'apertura della pagina.
+- **Tabella delle posizioni**:
+  - colonna con un pallino colorato a sinistra del titolo, con il colore del suo pezzo nelle barre (grigio per i
+    titoli in "Altri");
+  - colonna **Peso**, sul valore di mercato (sul valore di acquisto senza i prezzi);
+  - posizioni aperte ordinate dalla piu' pesante (prima per capitale investito), poi le chiuse;
+  - **colore e titolo restano fissi a sinistra** mentre si scorrono le altre colonne;
+  - **barre di scorrimento sempre visibili e piu' spesse**: si vede subito che a destra ci sono altre colonne.
+- **Andamento nel tempo**: ogni titolo ha lo stesso colore della tabella e delle barre (prima seguiva la posizione
+  della riga). Le posizioni chiuse e quelle in "Altri" prendono un colore libero.
+
+**Aggiornando**
+- Ferma l'app, estrai lo zip sopra la cartella `CashFlowAnalyzer` e avvia. Nessun numero cambia e il database
+  resta allo schema 4: si torna alla 0.22.0 senza backup.
+- 338 test (erano 327).
+
+---
+
 ## 0.22.0 – 24 novembre 2026 · formati di import configurabili dall'interfaccia
 
 **Novita'**

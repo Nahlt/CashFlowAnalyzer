@@ -425,20 +425,33 @@ plusvalenze vengono solo dai movimenti con ISIN gia' importati (oggi Trade Repub
     Quelle vendute dopo la fine del periodo contano come ancora possedute; quelle vendute durante il periodo
     compaiono come chiuse. Quelle vendute del tutto prima del periodo non si mostrano: la pagina dice quante sono
     e l'interruttore *Includi le N posizioni chiuse prima del ...* le aggiunge.
-- **Indicatori**: capitale investito e valore di mercato contano solo le posizioni aperte (quelle senza prezzo al
-  costo). **Rendimento posizioni aperte**: plus/minus latente sul costo delle posizioni aperte. **Rendimento
+- **Indicatori** in due righe allineate: posizioni, capitale investito e valore di mercato; poi i riquadri
+  **Rendimento** (posizioni aperte e complessivo, vedi sotto), **Proventi** (realizzato e dividendi) e **Costi**
+  (imposte trattenute dalla banca su vendite e dividendi, commissioni di acquisti e vendite).
+- **Come si calcolano gli indicatori**: capitale investito e valore di mercato contano solo le posizioni aperte
+  (quelle senza prezzo al costo). **Rendimento delle posizioni aperte**: plus/minus latente sul costo delle posizioni aperte. **Rendimento
   complessivo**: plus/minus latenti + plus/minus realizzate con le vendite + dividendi lordi, sul costo di tutte le
   quote comprate (tenute e vendute), prima delle imposte. Esempio: compri 10 quote a 100 euro, ne vendi 5 a 120
   (+100), le 5 rimaste valgono 110 (+50): aperte +10%, complessivo (100 + 50) / 1.000 = +15%. Nell'analisi per
   periodo il rendimento complessivo va dal primo acquisto alla fine del periodo; realizzato, dividendi, imposte e
   commissioni sono quelli del periodo.
-- **Posizioni** (stato, quote, costo medio, capitale investito, prezzo e data del prezzo, valore, plus/minus latente,
+- **Composizione**: sotto gli indicatori, due barre divise in pezzi con il peso di ogni posizione aperta sul
+  **valore di mercato** (i titoli senza prezzo contano al costo) e sul **valore di acquisto** (capitale investito),
+  una sotto l'altra con gli stessi pezzi e colori, per confrontarle. I sette titoli piu' pesanti hanno un colore
+  proprio, gli altri stanno nel pezzo grigio "Altri N titoli"; passando il mouse su un pezzo si leggono nome, peso
+  e importo nelle due barre. Senza prezzi di mercato c'e' solo la barra del valore di acquisto. Barre e tabella si
+  selezionano insieme: un clic su un pezzo seleziona il titolo nella tabella (un secondo clic toglie la selezione,
+  "Altri" seleziona tutti i suoi titoli) e le righe scelte nella tabella tengono pieno il loro pezzo.
+- **Posizioni** (pallino del colore e titolo, peso sul valore di mercato, stato, quote, costo medio, capitale investito, prezzo e data del prezzo, valore, plus/minus latente,
   rendimento, realizzato, dividendi, rendimento complessivo), **Vendite** con plus/minus, imposte e commissioni,
-  **Per anno**, e il **capitale investito nel tempo**. Plus/minus latente, realizzato e i due rendimenti sono
+  **Per anno**, e il **capitale investito nel tempo**. Le posizioni aperte sono in ordine di peso, poi le chiuse. Il
+  pallino e il titolo restano fissi a sinistra e la barra di scorrimento in fondo alla tabella porta alle altre colonne (si possono
+  anche nascondere o mostrare dal menu delle colonne). Plus/minus latente, realizzato e i due rendimenti sono
   verdi se in guadagno, rossi se in perdita. "Prezzo vecchio" nelle note: l'ultima chiusura salvata di
   una posizione aperta ha piu' di 5 giorni (simbolo da controllare o prezzi non aggiornati).
 - **Andamento nel tempo**: sotto la tabella, un grafico a linee delle posizioni selezionate (una o piu' insieme,
-  fino a 8; ogni titolo tiene sempre lo stesso colore). Misure: valore (con una sola posizione anche il costo,
+  fino a 8; ogni titolo ha lo stesso colore della tabella e della composizione, le chiuse e i titoli in "Altri" un
+  colore libero). Misure: valore (con una sola posizione anche il costo,
   tratteggiato), rendimento % sul costo, capitale investito. Le posizioni vendute si fermano al giorno della
   vendita; un titolo venduto e poi ricomprato ha un buco nel tratto senza quote. Nell'analisi per periodo una
   posizione chiusa prima del periodo si vede per intero, dall'acquisto alla vendita.

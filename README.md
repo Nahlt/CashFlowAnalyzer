@@ -22,7 +22,7 @@ I dati restano sul PC. Verso l'esterno possono uscire solo, e solo se lo scegli:
 | Analisi movimenti | Andamento mensile, dove vanno i soldi, perimetri personale / comune / combinazioni di conti, etichette, natura della spesa |
 | Budget | Budget mensili per categoria o sottocategoria: speso del mese, previsione a fine mese conto per conto, budget superati o a rischio, storico di 12 mesi |
 | Analisi disponibilità | Saldo di ogni conto a qualunque data, da un saldo inserito a mano o letto dagli estratti; andamento giorno per giorno con le uscite e i movimenti con il saldo dopo ciascuno |
-| Portafoglio | Costo medio ponderato, plusvalenze realizzate, dividendi; prezzi giornalieri da Yahoo Finance (facoltativi) con valore, rendimento e andamento nel tempo delle posizioni |
+| Portafoglio | Costo medio ponderato, plusvalenze realizzate, dividendi, imposte e commissioni; composizione per peso dei titoli sul valore di mercato e di acquisto; prezzi giornalieri da Yahoo Finance (facoltativi) con valore, rendimento e andamento nel tempo delle posizioni |
 
 ## Requisiti
 

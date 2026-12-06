@@ -363,6 +363,53 @@ def totali(posizioni):
         "esclusi_complessivo": len(posizioni) - len(con_compl)}
 
 
+PESO_VALORE = "valore"          # peso sul valore di mercato (i titoli senza prezzo contano al costo)
+PESO_COSTO = "costo"            # peso sul capitale investito (prezzi pagati piu' commissioni)
+MAX_VOCI_COMPOSIZIONE = 7       # titoli con un colore proprio nella composizione; gli altri vanno in "Altri"
+
+
+def importo_peso(p, base):
+    """Importo di una posizione aperta su cui si calcola il peso, in centesimi. Per valore: il valore di mercato, o
+    il costo se il titolo non ha un prezzo (come nell'indicatore "Valore di mercato"). Mai negativo."""
+    if base == PESO_VALORE and p.get("valore") is not None:
+        return max(p["valore"], 0)
+    return max(p["costo"], 0)
+
+
+def pesi(posizioni, base=PESO_VALORE):
+    """Peso di ogni posizione aperta sul totale delle aperte: {isin: frazione}, la somma fa 1. Le chiuse non hanno
+    peso. Esempio: 19.100 € in un ETF su 50.000 € di valore di tutte le aperte -> 0,382."""
+    aperte = [p for p in posizioni if p["aperta"]]
+    totale = sum(importo_peso(p, base) for p in aperte)
+    if totale <= 0:
+        return {}
+    return {p["isin"]: importo_peso(p, base) / totale for p in aperte}
+
+
+def ordina_per_peso(posizioni, base=PESO_VALORE):
+    """Posizioni aperte dalla piu' pesante (a parita' per titolo), poi le chiuse nell'ordine ricevuto. L'ordine
+    decide anche i colori dei titoli: va calcolato su una base fissa, non su quella scelta per la composizione."""
+    peso = pesi(posizioni, base)
+    aperte = sorted((p for p in posizioni if p["aperta"]), key=lambda p: (-peso.get(p["isin"], 0), p["titolo"]))
+    return aperte + [p for p in posizioni if not p["aperta"]]
+
+
+def composizione(posizioni, base=PESO_VALORE, max_voci=MAX_VOCI_COMPOSIZIONE):
+    """Pezzi della barra della composizione, nell'ordine delle posizioni ricevute (gia' ordinate con
+    `ordina_per_peso`): le prime `max_voci` aperte una per pezzo, le altre insieme in un pezzo "Altri N titoli"
+    (con un solo titolo resta il suo nome). Ogni pezzo: {nome, isin: [...], peso, importo, altri}."""
+    peso = pesi(posizioni, base)
+    aperte = [p for p in posizioni if p["aperta"]]
+    pezzi = [{"nome": p["titolo"], "isin": [p["isin"]], "peso": peso.get(p["isin"], 0),
+              "importo": importo_peso(p, base), "altri": False} for p in aperte[:max_voci]]
+    resto = aperte[max_voci:]
+    if resto:
+        pezzi.append({"nome": resto[0]["titolo"] if len(resto) == 1 else "Altri %d titoli" % len(resto),
+                      "isin": [p["isin"] for p in resto], "peso": sum(peso.get(p["isin"], 0) for p in resto),
+                      "importo": sum(importo_peso(p, base) for p in resto), "altri": True})
+    return pezzi
+
+
 def chiuse_prima(posizioni, da):
     """Posizioni vendute del tutto prima dell'inizio del periodo (nell'analisi per periodo non si mostrano, salvo
     richiesta). Quelle vendute dopo la fine del periodo non sono tra queste: alla fine del periodo erano aperte."""
